@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🐍 Snake Game</title>
+<link rel="icon" type="image/png" href="img/fav.png">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Orbitron:wght@400;700;900&display=swap');
+
+  :root {
+    --neon-green: #00ff88;
+    --neon-pink: #ff006e;
+    --neon-blue: #00cfff;
+    --neon-yellow: #ffe600;
+    --bg-dark: #05000f;
+    --grid-color: rgba(0,255,136,0.06);
+    --panel-bg: rgba(0,255,136,0.05);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; touch-action: none; }
+
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+  }
+
+  body {
+    background: var(--bg-dark);
+    font-family: 'Press Start 2P', monospace;
+    color: var(--neon-green);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 100dvh;
+    position: relative;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--grid-color) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+    background-size: 40px 40px;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg, transparent, transparent 2px,
+      rgba(0,0,0,0.12) 2px, rgba(0,0,0,0.12) 4px
+    );
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  .container {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    height: 100dvh;
+    padding: 4px 4px 0;
+    gap: 3px;
+  }
+
+  h1 {
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 900;
+    font-size: clamp(10px, 3.5vw, 28px);
+    color: var(--neon-green);
+    text-shadow: 0 0 10px var(--neon-green), 0 0 30px var(--neon-green);
+    letter-spacing: 2px;
+    text-align: center;
+    animation: pulse 2s ease-in-out infinite;
+    flex-shrink: 0;
+    line-height: 1;
+  }
+
+  @keyframes pulse {
+    0%, 100% { text-shadow: 0 0 10px var(--neon-green), 0 0 30px var(--neon-green); }
+    50% { text-shadow: 0 0 20px var(--neon-green), 0 0 50px var(--neon-green), 0 0 80px var(--neon-green); }
+  }
+
+  /* HUD */
+  .hud {
+    display: flex;
+    gap: 3px;
+    width: 100%;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .hud-item {
+    background: var(--panel-bg);
+    border: 1px solid rgba(0,255,136,0.2);
+    padding: 3px 6px;
+    border-radius: 3px;
+    flex: 1;
+    max-width: 80px;
+    text-align: center;
+  }
+
+  .hud-label { color: rgba(0,255,136,0.5); font-size: 5px; margin-bottom: 2px; letter-spacing: 0.5px; }
+  .hud-value { color: var(--neon-green); font-size: clamp(9px, 2.8vw, 14px); }
+
+  #score { color: var(--neon-yellow); text-shadow: 0 0 8px var(--neon-yellow); }
+  #level-val { color: var(--neon-pink); text-shadow: 0 0 8px var(--neon-pink); }
+
+  .speed-bar { display: flex; gap: 3px; align-items: center; justify-content: center; margin-top: 2px; }
+  .speed-pip {
+    width: 5px; height: 10px;
+    background: rgba(0,255,136,0.15);
+    border: 1px solid rgba(0,255,136,0.3);
+    border-radius: 2px;
+    transition: background 0.3s;
+  }
+  .speed-pip.active { background: var(--neon-green); box-shadow: 0 0 4px var(--neon-green); }
+
+  /* Game wrapper - fills remaining space */
+  .game-wrapper {
+    position: relative;
+    border: 2px solid var(--neon-green);
+    box-shadow:
+      0 0 12px var(--neon-green),
+      0 0 30px rgba(0,255,136,0.25),
+      inset 0 0 20px rgba(0,255,136,0.04);
+    border-radius: 4px;
+    background: rgba(0,5,15,0.9);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  canvas { display: block; image-rendering: pixelated; }
+
+  .corner {
+    position: absolute;
+    width: 14px; height: 14px;
+    border-color: var(--neon-pink);
+    border-style: solid;
+    z-index: 5;
+  }
+  .corner.tl { top: -2px; left: -2px; border-width: 3px 0 0 3px; }
+  .corner.tr { top: -2px; right: -2px; border-width: 3px 3px 0 0; }
+  .corner.bl { bottom: -2px; left: -2px; border-width: 0 0 3px 3px; }
+  .corner.br { bottom: -2px; right: -2px; border-width: 0 3px 3px 0; }
+
+  /* Overlays */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(5,0,15,0.93);
+    z-index: 20;
+    gap: 14px;
+  }
+  .overlay.hidden { display: none; }
+
+  .overlay-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(14px, 5vw, 26px);
+    font-weight: 900;
+    text-align: center;
+    line-height: 1.4;
+  }
+  .overlay-title.green { color: var(--neon-green); text-shadow: 0 0 20px var(--neon-green); }
+  .overlay-title.pink { color: var(--neon-pink); text-shadow: 0 0 20px var(--neon-pink); animation: glitch 0.5s infinite; }
+
+  @keyframes glitch {
+    0%, 100% { transform: translate(0); }
+    20% { transform: translate(-2px, 1px); }
+    40% { transform: translate(2px, -1px); }
+    60% { transform: translate(-1px, 2px); }
+    80% { transform: translate(1px, -2px); }
+  }
+
+  .overlay-sub {
+    font-size: clamp(6px, 2vw, 8px);
+    color: rgba(0,255,136,0.6);
+    letter-spacing: 1px;
+    text-align: center;
+    line-height: 2.2;
+  }
+
+  .btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: clamp(8px, 2.5vw, 11px);
+    padding: 12px 22px;
+    background: transparent;
+    border: 2px solid var(--neon-green);
+    color: var(--neon-green);
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.15s;
+    text-shadow: 0 0 8px var(--neon-green);
+    box-shadow: 0 0 10px rgba(0,255,136,0.3);
+    border-radius: 2px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn:active {
+    background: var(--neon-green);
+    color: var(--bg-dark);
+    transform: scale(0.96);
+  }
+
+  .final-score {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(24px, 8vw, 40px);
+    font-weight: 900;
+    color: var(--neon-yellow);
+    text-shadow: 0 0 20px var(--neon-yellow);
+  }
+
+  /* D-pad controls */
+  .controls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+    padding-bottom: env(safe-area-inset-bottom, 4px);
+  }
+
+  .dpad-row { display: flex; gap: 2px; }
+
+  .dpad-btn {
+    font-family: 'Press Start 2P', monospace;
+    width: 48px; height: 48px;
+    background: rgba(0,255,136,0.08);
+    border: 1px solid rgba(0,255,136,0.35);
+    color: var(--neon-green);
+    font-size: 16px;
+    cursor: pointer;
+    border-radius: 5px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.08s;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  .dpad-btn:active {
+    background: rgba(0,255,136,0.28);
+    box-shadow: 0 0 12px rgba(0,255,136,0.5);
+    transform: scale(0.9);
+  }
+  .dpad-center {
+    width: 48px; height: 48px;
+    background: rgba(0,255,136,0.02);
+    border: 1px solid rgba(0,255,136,0.08);
+    border-radius: 5px;
+  }
+
+  /* Music toggle */
+  .music-btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: clamp(7px, 2vw, 9px);
+    padding: 4px 10px;
+    background: rgba(0,255,136,0.07);
+    border: 1px solid rgba(0,255,136,0.3);
+    color: rgba(0,255,136,0.7);
+    cursor: pointer;
+    border-radius: 3px;
+    letter-spacing: 0.5px;
+    transition: all 0.15s;
+    flex-shrink: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  .music-btn.on {
+    color: var(--neon-green);
+    border-color: var(--neon-green);
+    box-shadow: 0 0 6px rgba(0,255,136,0.3);
+    text-shadow: 0 0 5px var(--neon-green);
+  }
+  .music-btn:active { transform: scale(0.94); }
+
+  /* Swipe hint */
+  .swipe-hint {
+    font-size: 5px;
+    color: rgba(0,255,136,0.3);
+    letter-spacing: 0.5px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>⟨ SNAKE ⟩</h1>
+
+  <div class="hud">
+    <div class="hud-item">
+      <div class="hud-label">SCORE</div>
+      <div class="hud-value" id="score">0000</div>
+    </div>
+    <div class="hud-item">
+      <div class="hud-label">BEST</div>
+      <div class="hud-value" id="high-score">0000</div>
+    </div>
+    <div class="hud-item">
+      <div class="hud-label">LEVEL</div>
+      <div class="hud-value" id="level-val">1</div>
+    </div>
+    <div class="hud-item">
+      <div class="hud-label">SPD</div>
+      <div class="speed-bar" id="speed-bar">
+        <div class="speed-pip active"></div>
+        <div class="speed-pip"></div>
+        <div class="speed-pip"></div>
+        <div class="speed-pip"></div>
+        <div class="speed-pip"></div>
+      </div>
+    </div>
+  </div>
+
+  <button class="music-btn on" id="musicBtn">♪ MUSIC ON</button>
+
+  <div class="game-wrapper" id="gameWrapper">
+    <div class="corner tl"></div>
+    <div class="corner tr"></div>
+    <div class="corner bl"></div>
+    <div class="corner br"></div>
+    <canvas id="gameCanvas"></canvas>
+
+    <div class="overlay" id="startScreen">
+      <div class="overlay-title green">🐍 SNAKE</div>
+      <div class="overlay-sub">
+        SWIPE OR D-PAD TO MOVE<br>
+        EAT FOOD TO GROW<br>
+        AVOID WALLS & YOURSELF
+      </div>
+      <button class="btn" id="startBtn">► START GAME</button>
+    </div>
+
+    <div class="overlay hidden" id="gameOverScreen">
+      <div class="overlay-title pink">☠ GAME OVER</div>
+      <div class="final-score" id="final-score">0</div>
+      <div class="overlay-sub" id="new-record-text" style="color:var(--neon-yellow);display:none;">★ NEW HIGH SCORE! ★</div>
+      <button class="btn" id="restartBtn">↺ PLAY AGAIN</button>
+    </div>
+
+    <div class="overlay hidden" id="pauseScreen">
+      <div class="overlay-title green">⏸ PAUSED</div>
+      <div class="overlay-sub">TAP TO RESUME</div>
+      <button class="btn" id="resumeBtn">► RESUME</button>
+    </div>
+  </div>
+
+  <div class="swipe-hint" id="swipeHint">SWIPE ON CANVAS OR USE D-PAD BELOW</div>
+
+  <div class="controls">
+    <div class="dpad-row">
+      <div class="dpad-btn" id="btn-up">▲</div>
+    </div>
+    <div class="dpad-row">
+      <div class="dpad-btn" id="btn-left">◄</div>
+      <div class="dpad-center"></div>
+      <div class="dpad-btn" id="btn-right">►</div>
+    </div>
+    <div class="dpad-row">
+      <div class="dpad-btn" id="btn-down">▼</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const wrapper = document.getElementById('gameWrapper');
+const container = document.querySelector('.container');
+
+const CELL = 20;
+
+function calcCanvasSize() {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+
+  // Layout heights (compact for small screens):
+  // padding-top:4, gap*6:18, h1:~20, hud:~30, music-btn:~24, game-wrapper, swipe-hint:~12, dpad:48*3+2*2=148, safe-area:~4
+  const reservedH = 4 + 18 + 20 + 30 + 24 + 12 + (48*3 + 2*2) + 4;
+  const maxH = vh - reservedH;
+  const maxW = vw - 8; // 4px padding each side
+
+  const cols = Math.floor(Math.min(maxW, 600) / CELL);
+  const rows = Math.floor(Math.min(maxH, 480) / CELL);
+  return {
+    cols: Math.max(cols, 8),
+    rows: Math.max(rows, 8),
+    w: Math.max(cols, 8) * CELL,
+    h: Math.max(rows, 8) * CELL
+  };
+}
+
+let { cols: COLS, rows: ROWS, w: W, h: H } = calcCanvasSize();
+canvas.width = W; canvas.height = H;
+
+let snake, dir, nextDir, food, bonus, score, highScore, level, gameLoop, running, paused;
+let bonusTimer = 0, bonusActive = false;
+const BONUS_DURATION = 80;
+let particles = [];
+
+const COLORS = {
+  snakeHead: '#00ff88', snakeBody: '#00cc66',
+  food: '#ff006e', bonus: '#ffe600',
+  grid: 'rgba(0,255,136,0.04)', bg: '#05000f',
+};
+
+function getSpeed() { return Math.max(60, 150 - (level - 1) * 18); }
+
+function initGame() {
+  const midX = Math.floor(COLS / 2);
+  const midY = Math.floor(ROWS / 2);
+  snake = [{ x: midX, y: midY }, { x: midX-1, y: midY }, { x: midX-2, y: midY }];
+  dir = { x: 1, y: 0 }; nextDir = { x: 1, y: 0 };
+  score = 0; level = 1;
+  bonus = null; bonusTimer = 0; bonusActive = false;
+  particles = [];
+  spawnFood(); updateHUD();
+}
+
+function spawnFood() {
+  let pos;
+  do { pos = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) }; }
+  while (snake.some(s => s.x === pos.x && s.y === pos.y));
+  food = pos;
+}
+
+function spawnBonus() {
+  let pos;
+  do { pos = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) }; }
+  while (snake.some(s => s.x === pos.x && s.y === pos.y) || (food && pos.x === food.x && pos.y === food.y));
+  bonus = pos; bonusTimer = BONUS_DURATION; bonusActive = true;
+}
+
+function updateHUD() {
+  const pad = n => String(n).padStart(4, '0');
+  document.getElementById('score').textContent = pad(score);
+  document.getElementById('high-score').textContent = pad(highScore || 0);
+  document.getElementById('level-val').textContent = level;
+  const pips = document.querySelectorAll('.speed-pip');
+  pips.forEach((p, i) => p.classList.toggle('active', i < Math.min(level, 5)));
+}
+
+function addParticles(x, y, color) {
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2;
+    particles.push({
+      x: x * CELL + CELL/2, y: y * CELL + CELL/2,
+      vx: Math.cos(angle) * (1 + Math.random() * 3),
+      vy: Math.sin(angle) * (1 + Math.random() * 3),
+      life: 1, color
+    });
+  }
+}
+
+function step() {
+  if (!running || paused) return;
+  dir = { ...nextDir };
+  const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+
+  if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) { endGame(); return; }
+  if (snake.some(s => s.x === head.x && s.y === head.y)) { endGame(); return; }
+
+  snake.unshift(head);
+  let ate = false;
+
+  if (head.x === food.x && head.y === food.y) {
+    score += 10 * level; ate = true;
+    addParticles(head.x, head.y, COLORS.food);
+    spawnFood();
+    if (score > 0 && score % (50 * level) === 0) {
+      level++; clearInterval(gameLoop); gameLoop = setInterval(step, getSpeed());
+    }
+    if (!bonusActive && Math.random() < 0.3) spawnBonus();
+    updateHUD();
+  }
+
+  if (bonus && head.x === bonus.x && head.y === bonus.y) {
+    score += 30 * level; ate = true;
+    addParticles(head.x, head.y, COLORS.bonus);
+    bonus = null; bonusActive = false; updateHUD();
+  }
+
+  if (!ate) snake.pop();
+  if (bonusActive) { bonusTimer--; if (bonusTimer <= 0) { bonus = null; bonusActive = false; } }
+
+  draw();
+}
+
+function draw() {
+  ctx.fillStyle = COLORS.bg;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = COLORS.grid; ctx.lineWidth = 1;
+  for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(x*CELL,0); ctx.lineTo(x*CELL,H); ctx.stroke(); }
+  for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(0,y*CELL); ctx.lineTo(W,y*CELL); ctx.stroke(); }
+
+  particles = particles.filter(p => p.life > 0);
+  particles.forEach(p => {
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 3*p.life, 0, Math.PI*2); ctx.fill();
+    p.x += p.vx; p.y += p.vy; p.vx *= 0.9; p.vy *= 0.9; p.life -= 0.06;
+  });
+  ctx.globalAlpha = 1;
+
+  const t = Date.now() / 500;
+  ctx.shadowBlur = 18 * (0.6 + 0.4 * Math.sin(t));
+  ctx.shadowColor = COLORS.food;
+  ctx.fillStyle = COLORS.food;
+  ctx.fillRect(food.x*CELL+3, food.y*CELL+3, CELL-6, CELL-6);
+  ctx.fillStyle = 'rgba(255,100,160,0.5)';
+  ctx.fillRect(food.x*CELL+6, food.y*CELL+6, CELL-12, CELL-12);
+  ctx.shadowBlur = 0;
+
+  if (bonus && bonusActive) {
+    const bp = 0.5 + 0.5 * Math.sin(t*3);
+    ctx.shadowBlur = 22*bp; ctx.shadowColor = COLORS.bonus;
+    ctx.fillStyle = COLORS.bonus;
+    ctx.fillRect(bonus.x*CELL+2, bonus.y*CELL+2, CELL-4, CELL-4);
+    const timerW = (bonusTimer / BONUS_DURATION) * (CELL-4);
+    ctx.fillStyle = 'rgba(255,230,0,0.3)';
+    ctx.fillRect(bonus.x*CELL+2, bonus.y*CELL+CELL-5, CELL-4, 3);
+    ctx.fillStyle = COLORS.bonus;
+    ctx.fillRect(bonus.x*CELL+2, bonus.y*CELL+CELL-5, timerW, 3);
+    ctx.shadowBlur = 0;
+  }
+
+  snake.forEach((seg, i) => {
+    const isHead = i === 0;
+    ctx.globalAlpha = isHead ? 1 : Math.max(0.4, 1 - i * 0.015);
+    if (isHead) {
+      ctx.shadowBlur = 14; ctx.shadowColor = COLORS.snakeHead;
+      ctx.fillStyle = COLORS.snakeHead;
+      ctx.fillRect(seg.x*CELL+1, seg.y*CELL+1, CELL-2, CELL-2);
+      ctx.fillStyle = 'rgba(200,255,220,0.4)';
+      ctx.fillRect(seg.x*CELL+4, seg.y*CELL+4, 4, 4);
+      ctx.fillStyle = '#000'; ctx.shadowBlur = 0;
+      getEyeOffsets().forEach(([ex, ey]) => ctx.fillRect(seg.x*CELL+ex, seg.y*CELL+ey, 3, 3));
+    } else {
+      ctx.shadowBlur = 5; ctx.shadowColor = COLORS.snakeBody;
+      const ratio = i / snake.length;
+      ctx.fillStyle = `hsl(${150-ratio*40},100%,${50-ratio*15}%)`;
+      ctx.fillRect(seg.x*CELL+2, seg.y*CELL+2, CELL-4, CELL-4);
+    }
+    ctx.shadowBlur = 0;
+  });
+  ctx.globalAlpha = 1;
+}
+
+function getEyeOffsets() {
+  if (dir.x === 1)  return [[13,4],[13,12]];
+  if (dir.x === -1) return [[4,4],[4,12]];
+  if (dir.y === -1) return [[4,4],[12,4]];
+  return [[4,12],[12,12]];
+}
+
+function endGame() {
+  running = false; clearInterval(gameLoop);
+  if (!highScore || score > highScore) {
+    highScore = score;
+    localStorage.setItem('snakeHighScore', highScore);
+    document.getElementById('new-record-text').style.display = 'block';
+  } else {
+    document.getElementById('new-record-text').style.display = 'none';
+  }
+  document.getElementById('final-score').textContent = score;
+  document.getElementById('gameOverScreen').classList.remove('hidden');
+  updateHUD();
+}
+
+function startGame() {
+  ['startScreen','gameOverScreen','pauseScreen'].forEach(id =>
+    document.getElementById(id).classList.add('hidden'));
+  initGame(); running = true; paused = false;
+  clearInterval(gameLoop); gameLoop = setInterval(step, getSpeed());
+}
+
+function togglePause() {
+  if (!running) return;
+  paused = !paused;
+  document.getElementById('pauseScreen').classList.toggle('hidden', !paused);
+}
+
+highScore = parseInt(localStorage.getItem('snakeHighScore') || '0');
+updateHUD();
+
+// Keyboard
+document.addEventListener('keydown', e => {
+  switch(e.key) {
+    case 'ArrowUp':    case 'w': case 'W': if(dir.y!==1)  nextDir={x:0,y:-1}; break;
+    case 'ArrowDown':  case 's': case 'S': if(dir.y!==-1) nextDir={x:0,y:1};  break;
+    case 'ArrowLeft':  case 'a': case 'A': if(dir.x!==1)  nextDir={x:-1,y:0}; break;
+    case 'ArrowRight': case 'd': case 'D': if(dir.x!==-1) nextDir={x:1,y:0};  break;
+    case 'p': case 'P': case ' ': e.preventDefault(); if(running) togglePause(); break;
+  }
+});
+
+// Buttons
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('restartBtn').addEventListener('click', startGame);
+document.getElementById('resumeBtn').addEventListener('click', togglePause);
+
+// D-pad
+const dpad = {
+  'btn-up':    () => { if(dir.y!==1)  nextDir={x:0,y:-1}; },
+  'btn-down':  () => { if(dir.y!==-1) nextDir={x:0,y:1}; },
+  'btn-left':  () => { if(dir.x!==1)  nextDir={x:-1,y:0}; },
+  'btn-right': () => { if(dir.x!==-1) nextDir={x:1,y:0}; },
+};
+Object.entries(dpad).forEach(([id, fn]) => {
+  const btn = document.getElementById(id);
+  btn.addEventListener('touchstart', e => { e.preventDefault(); if(running && !paused) fn(); }, { passive: false });
+  btn.addEventListener('click', () => { if(running && !paused) fn(); });
+});
+
+// ── Swipe on canvas ──
+let touchStartX = 0, touchStartY = 0;
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  touchStartX = e.changedTouches[0].clientX;
+  touchStartY = e.changedTouches[0].clientY;
+}, { passive: false });
+
+canvas.addEventListener('touchend', e => {
+  e.preventDefault();
+  if (!running || paused) { togglePause(); return; }
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  const dy = e.changedTouches[0].clientY - touchStartY;
+  if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; // tap = pause
+
+  if (Math.abs(dx) > Math.abs(dy)) {
+    if (dx > 0 && dir.x !== -1) nextDir = { x: 1, y: 0 };
+    else if (dx < 0 && dir.x !== 1) nextDir = { x: -1, y: 0 };
+  } else {
+    if (dy > 0 && dir.y !== -1) nextDir = { x: 0, y: 1 };
+    else if (dy < 0 && dir.y !== 1) nextDir = { x: 0, y: -1 };
+  }
+}, { passive: false });
+
+// Tap canvas when paused = resume
+canvas.addEventListener('click', () => { if (running && paused) togglePause(); });
+
+
+// ═══════════════════════════════════════════════
+// 🎵 AUDIO ENGINE — Web Audio API (no files needed)
+// ═══════════════════════════════════════════════
+let audioCtx = null;
+let musicOn = true;
+let bgNodes = []; // oscillators for background music
+let musicScheduled = false;
+
+function getAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+// ── Sound Effects ──────────────────────────────
+function sfxEat() {
+  const ac = getAudio();
+  const osc = ac.createOscillator();
+  const gain = ac.createGain();
+  osc.connect(gain); gain.connect(ac.destination);
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(440, ac.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(880, ac.currentTime + 0.08);
+  gain.gain.setValueAtTime(0.18, ac.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.15);
+  osc.start(); osc.stop(ac.currentTime + 0.15);
+}
+
+function sfxBonus() {
+  const ac = getAudio();
+  [523, 659, 784, 1047].forEach((freq, i) => {
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.connect(gain); gain.connect(ac.destination);
+    osc.type = 'triangle';
+    osc.frequency.value = freq;
+    const t = ac.currentTime + i * 0.07;
+    gain.gain.setValueAtTime(0.15, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    osc.start(t); osc.stop(t + 0.12);
+  });
+}
+
+function sfxDie() {
+  const ac = getAudio();
+  const osc = ac.createOscillator();
+  const gain = ac.createGain();
+  osc.connect(gain); gain.connect(ac.destination);
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(220, ac.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(40, ac.currentTime + 0.6);
+  gain.gain.setValueAtTime(0.25, ac.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.65);
+  osc.start(); osc.stop(ac.currentTime + 0.65);
+}
+
+// 🎺 Game Start Fanfare — উৎসাহী চিপটিউন intro
+function sfxStartFanfare() {
+  const ac = getAudio();
+  if (ac.state === 'suspended') ac.resume();
+
+  // Rising heroic arpeggio + drum kick
+  const fanfare = [
+    { freq: 262, time: 0.0,  dur: 0.12, type: 'square',   vol: 0.18 },
+    { freq: 330, time: 0.1,  dur: 0.12, type: 'square',   vol: 0.18 },
+    { freq: 392, time: 0.2,  dur: 0.12, type: 'square',   vol: 0.18 },
+    { freq: 523, time: 0.3,  dur: 0.20, type: 'square',   vol: 0.22 },
+    { freq: 659, time: 0.45, dur: 0.20, type: 'square',   vol: 0.22 },
+    { freq: 784, time: 0.6,  dur: 0.35, type: 'square',   vol: 0.25 },
+    // harmony layer
+    { freq: 131, time: 0.0,  dur: 0.65, type: 'triangle', vol: 0.14 },
+    { freq: 165, time: 0.3,  dur: 0.65, type: 'triangle', vol: 0.14 },
+    { freq: 196, time: 0.6,  dur: 0.40, type: 'triangle', vol: 0.16 },
+  ];
+
+  fanfare.forEach(({ freq, time, dur, type, vol }) => {
+    const osc = ac.createOscillator();
+    const env = ac.createGain();
+    osc.connect(env); env.connect(ac.destination);
+    osc.type = type;
+    osc.frequency.value = freq;
+    const t = ac.currentTime + time;
+    env.gain.setValueAtTime(0.001, t);
+    env.gain.linearRampToValueAtTime(vol, t + 0.01);
+    env.gain.setValueAtTime(vol, t + dur - 0.04);
+    env.gain.linearRampToValueAtTime(0.001, t + dur);
+    osc.start(t); osc.stop(t + dur + 0.02);
+  });
+
+  // Noise burst (drum kick simulation) at start
+  const bufferSize = ac.sampleRate * 0.05;
+  const buffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+  const noise = ac.createBufferSource();
+  noise.buffer = buffer;
+  const noiseGain = ac.createGain();
+  noiseGain.gain.setValueAtTime(0.3, ac.currentTime);
+  noiseGain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.05);
+  noise.connect(noiseGain); noiseGain.connect(ac.destination);
+  noise.start(ac.currentTime); noise.stop(ac.currentTime + 0.05);
+}
+
+// ☠️ Game Over Melody — দুঃখময় descending chiptune (একবার বাজে)
+function sfxGameOverMelody() {
+  const ac = getAudio();
+  if (ac.state === 'suspended') ac.resume();
+
+  // Sad descending notes
+  const notes = [
+    { freq: 523, time: 0.0,  dur: 0.25, type: 'square',   vol: 0.2  },
+    { freq: 494, time: 0.22, dur: 0.20, type: 'square',   vol: 0.18 },
+    { freq: 440, time: 0.40, dur: 0.20, type: 'square',   vol: 0.16 },
+    { freq: 392, time: 0.58, dur: 0.20, type: 'square',   vol: 0.15 },
+    { freq: 349, time: 0.76, dur: 0.20, type: 'square',   vol: 0.14 },
+    { freq: 294, time: 0.94, dur: 0.35, type: 'square',   vol: 0.13 },
+    { freq: 262, time: 1.25, dur: 0.55, type: 'square',   vol: 0.10 },
+    { freq: 65,  time: 0.0,  dur: 1.8,  type: 'triangle', vol: 0.12 },
+    { freq: 82,  time: 0.5,  dur: 1.3,  type: 'triangle', vol: 0.09 },
+    { freq: 262, time: 1.3,  dur: 0.5,  type: 'sawtooth', vol: 0.07 },
+    { freq: 311, time: 1.3,  dur: 0.5,  type: 'sawtooth', vol: 0.07 },
+    { freq: 392, time: 1.3,  dur: 0.5,  type: 'sawtooth', vol: 0.07 },
+  ];
+
+  notes.forEach(({ freq, time, dur, type, vol }) => {
+    const osc = ac.createOscillator();
+    const env = ac.createGain();
+    osc.connect(env); env.connect(ac.destination);
+    osc.type = type;
+    osc.frequency.value = freq;
+    const t = ac.currentTime + time;
+    env.gain.setValueAtTime(0.001, t);
+    env.gain.linearRampToValueAtTime(vol, t + 0.015);
+    env.gain.setValueAtTime(vol, t + dur - 0.05);
+    env.gain.linearRampToValueAtTime(0.001, t + dur);
+    osc.start(t); osc.stop(t + dur + 0.02);
+  });
+
+  // Descending pitch crash effect
+  const crash = ac.createOscillator();
+  const crashGain = ac.createGain();
+  crash.connect(crashGain); crashGain.connect(ac.destination);
+  crash.type = 'sawtooth';
+  crash.frequency.setValueAtTime(180, ac.currentTime);
+  crash.frequency.exponentialRampToValueAtTime(30, ac.currentTime + 0.8);
+  crashGain.gain.setValueAtTime(0.22, ac.currentTime);
+  crashGain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.8);
+  crash.start(ac.currentTime); crash.stop(ac.currentTime + 0.82);
+}
+
+// 🔁 Game Over Looping BGM — game শেষ হওয়ার পর লুপ করে বাজতে থাকে
+const GAME_OVER_BPM = 90;
+const GO_BEAT = 60 / GAME_OVER_BPM;
+
+// Minor/sad looping melody for game over screen
+const GO_MELODY = [
+  [262,1],[294,1],[311,1],[262,1],
+  [233,2],[220,2],
+  [247,1],[262,1],[294,1],[311,1],
+  [294,2],[262,2],
+  [220,1],[233,1],[247,1],[220,1],
+  [196,2],[185,2],
+  [196,1],[220,1],[247,1],[262,1],
+  [247,2],[220,4],
+];
+
+const GO_BASS = [
+  [65,2],[58,2],[55,2],[52,2],
+  [49,2],[52,2],[55,2],[58,2],
+];
+
+let goMusicRAF = null;
+let goMelodyIdx = 0;
+let goBassIdx = 0;
+let goMelNextTime = 0;
+let goBassNextTime = 0;
+let goMelGain = null;
+let goBassGain = null;
+let goMusicActive = false;
+
+function startGameOverMusic() {
+  if (!musicOn) return;
+  const ac = getAudio();
+  if (ac.state === 'suspended') ac.resume();
+
+  goMusicActive = true;
+  goMelodyIdx = 0;
+  goBassIdx = 0;
+
+  if (!goMelGain) {
+    goMelGain = ac.createGain();
+    goMelGain.gain.value = 0;
+    goMelGain.connect(ac.destination);
+  }
+  if (!goBassGain) {
+    goBassGain = ac.createGain();
+    goBassGain.gain.value = 0;
+    goBassGain.connect(ac.destination);
+  }
+
+  // Fade in after the game over jingle (~2s)
+  const startDelay = 2.1;
+  goMelNextTime = ac.currentTime + startDelay;
+  goBassNextTime = ac.currentTime + startDelay;
+
+  // Fade in gain
+  goMelGain.gain.setValueAtTime(0, ac.currentTime + startDelay);
+  goMelGain.gain.linearRampToValueAtTime(0.1, ac.currentTime + startDelay + 0.5);
+  goBassGain.gain.setValueAtTime(0, ac.currentTime + startDelay);
+  goBassGain.gain.linearRampToValueAtTime(0.13, ac.currentTime + startDelay + 0.5);
+
+  if (goMusicRAF) cancelAnimationFrame(goMusicRAF);
+  goSchedulerTick();
+}
+
+function goSchedulerTick() {
+  if (!goMusicActive) return;
+  const ac = getAudio();
+  const now = ac.currentTime;
+
+  while (goMelNextTime < now + SCHEDULE_AHEAD) {
+    const [freq, beats] = GO_MELODY[goMelodyIdx % GO_MELODY.length];
+    const dur = beats * GO_BEAT * 0.85;
+    scheduleNote(freq, goMelNextTime, dur, 'square', goMelGain);
+    goMelNextTime += beats * GO_BEAT;
+    goMelodyIdx++;
+  }
+
+  while (goBassNextTime < now + SCHEDULE_AHEAD) {
+    const [freq, beats] = GO_BASS[goBassIdx % GO_BASS.length];
+    const dur = beats * GO_BEAT * 0.75;
+    scheduleNote(freq, goBassNextTime, dur, 'triangle', goBassGain);
+    goBassNextTime += beats * GO_BEAT;
+    goBassIdx++;
+  }
+
+  goMusicRAF = requestAnimationFrame(goSchedulerTick);
+}
+
+function stopGameOverMusic() {
+  goMusicActive = false;
+  if (goMusicRAF) { cancelAnimationFrame(goMusicRAF); goMusicRAF = null; }
+  if (goMelGain) {
+    try { goMelGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.15); } catch(e){}
+    setTimeout(() => { goMelGain = null; }, 500);
+  }
+  if (goBassGain) {
+    try { goBassGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.15); } catch(e){}
+    setTimeout(() => { goBassGain = null; }, 500);
+  }
+}
+
+function sfxLevelUp() {
+  const ac = getAudio();
+  [262, 330, 392, 523, 659, 784].forEach((freq, i) => {
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.connect(gain); gain.connect(ac.destination);
+    osc.type = 'square';
+    osc.frequency.value = freq;
+    const t = ac.currentTime + i * 0.06;
+    gain.gain.setValueAtTime(0.12, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    osc.start(t); osc.stop(t + 0.1);
+  });
+}
+
+// ── Background Music ───────────────────────────
+// Chiptune looping bass line + melody using Web Audio scheduling
+const BPM = 140;
+const BEAT = 60 / BPM;
+
+// Retro snake melody (note, octave-multiplier, duration-in-beats)
+const MELODY = [
+  [392,1,1],[440,1,1],[494,1,1],[523,1,2],
+  [494,1,1],[440,1,1],[392,1,2],[330,1,1],
+  [349,1,1],[392,1,1],[440,1,1],[494,1,2],
+  [440,1,1],[392,1,1],[349,1,2],[294,1,1],
+  [330,1,1],[349,1,1],[392,1,1],[440,1,2],
+  [494,1,1],[523,1,1],[587,1,1],[659,1,2],
+  [587,1,1],[523,1,1],[494,1,1],[440,1,2],
+  [392,1,2],[349,1,1],[330,1,1],[294,1,2],
+];
+
+const BASSLINE = [
+  [98,2],[110,2],[123,2],[131,2],
+  [147,2],[131,2],[123,2],[110,2],
+];
+
+let musicStartTime = 0;
+let melodyIndex = 0;
+let bassIndex = 0;
+let musicRAF = null;
+let melodyNextTime = 0;
+let bassNextTime = 0;
+const SCHEDULE_AHEAD = 0.25; // seconds
+
+const melodyGain = { node: null };
+const bassGainNode = { node: null };
+
+function ensureGainNodes() {
+  const ac = getAudio();
+  if (!melodyGain.node) {
+    melodyGain.node = ac.createGain();
+    melodyGain.node.gain.value = 0.08;
+    melodyGain.node.connect(ac.destination);
+  }
+  if (!bassGainNode.node) {
+    bassGainNode.node = ac.createGain();
+    bassGainNode.node.gain.value = 0.12;
+    bassGainNode.node.connect(ac.destination);
+  }
+}
+
+function scheduleNote(freq, startTime, duration, type, gainNode) {
+  const ac = getAudio();
+  const osc = ac.createOscillator();
+  const env = ac.createGain();
+  osc.connect(env); env.connect(gainNode);
+  osc.type = type;
+  osc.frequency.value = freq;
+  env.gain.setValueAtTime(0.001, startTime);
+  env.gain.linearRampToValueAtTime(1, startTime + 0.01);
+  env.gain.setValueAtTime(1, startTime + duration - 0.05);
+  env.gain.linearRampToValueAtTime(0.001, startTime + duration);
+  osc.start(startTime);
+  osc.stop(startTime + duration + 0.01);
+}
+
+function schedulerTick() {
+  if (!musicOn) return;
+  const ac = getAudio();
+  const now = ac.currentTime;
+  ensureGainNodes();
+
+  // Schedule melody notes
+  while (melodyNextTime < now + SCHEDULE_AHEAD) {
+    const [freq, , beats] = MELODY[melodyIndex % MELODY.length];
+    const dur = beats * BEAT * 0.9;
+    scheduleNote(freq, melodyNextTime, dur, 'square', melodyGain.node);
+    melodyNextTime += beats * BEAT;
+    melodyIndex++;
+  }
+
+  // Schedule bass notes
+  while (bassNextTime < now + SCHEDULE_AHEAD) {
+    const [freq, beats] = BASSLINE[bassIndex % BASSLINE.length];
+    const dur = beats * BEAT * 0.8;
+    scheduleNote(freq, bassNextTime, dur, 'triangle', bassGainNode.node);
+    bassNextTime += beats * BEAT;
+    bassIndex++;
+  }
+
+  musicRAF = requestAnimationFrame(schedulerTick);
+}
+
+function startMusic() {
+  if (!musicOn) return;
+  const ac = getAudio();
+  if (ac.state === 'suspended') ac.resume();
+  ensureGainNodes();
+  const now = ac.currentTime;
+  melodyNextTime = now;
+  bassNextTime = now;
+  melodyIndex = 0;
+  bassIndex = 0;
+  if (musicRAF) cancelAnimationFrame(musicRAF);
+  schedulerTick();
+}
+
+function stopMusic() {
+  if (musicRAF) { cancelAnimationFrame(musicRAF); musicRAF = null; }
+  // Fade out gain nodes gracefully
+  if (melodyGain.node) {
+    try { melodyGain.node.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1); } catch(e){}
+  }
+  if (bassGainNode.node) {
+    try { bassGainNode.node.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1); } catch(e){}
+  }
+  // Reset gain nodes so they rebuild fresh on next start
+  setTimeout(() => {
+    melodyGain.node = null;
+    bassGainNode.node = null;
+  }, 400);
+}
+
+// ── Music toggle button ────────────────────────
+const musicBtn = document.getElementById('musicBtn');
+musicBtn.addEventListener('click', () => {
+  musicOn = !musicOn;
+  musicBtn.textContent = musicOn ? '♪ MUSIC ON' : '♪ MUSIC OFF';
+  musicBtn.classList.toggle('on', musicOn);
+  if (musicOn) {
+    if (running && !paused) startMusic();
+    else if (!running && goMusicActive === false) startGameOverMusic();
+  } else {
+    stopMusic();
+    stopGameOverMusic();
+  }
+});
+
+// ── Hook music into game events ────────────────
+const _origStartGame = startGame;
+// Patch startGame to start music
+const origStartGame = startGame;
+// We'll wrap below after function definitions...
+
+// Patch endGame to play die sfx and stop music
+const _origEndGame = endGame;
+
+// ═══════════════════════════════════════════════
+// Override game hooks for audio
+// ═══════════════════════════════════════════════
+// Patch step() food/bonus eat to trigger sfx
+const _origStep = step;
+
+// Override via monkey-patching the eat detection inside draw loop
+// Instead, we hook via replacing step:
+step = (function(origStep) {
+  return function() {
+    if (!running || paused) return origStep();
+    const prevScore = score;
+    const prevBonus = bonusActive;
+    origStep();
+    if (score > prevScore) {
+      const gained = score - prevScore;
+      if (gained >= 30 * level) sfxBonus();
+      else sfxEat();
+      // level up check
+      if (level > 1 && score % (50 * (level-1)) === 0 && prevScore % (50*(level-1)) !== 0) {
+        sfxLevelUp();
+      }
+    }
+  };
+})(step);
+
+endGame = (function(orig) {
+  return function() {
+    sfxDie();
+    sfxGameOverMelody();   // 🎵 one-shot sad jingle
+    stopMusic();
+    startGameOverMusic();  // 🔁 তারপর loop করে বাজতে থাকে
+    orig();
+  };
+})(endGame);
+
+startGame = (function(orig) {
+  return function() {
+    stopGameOverMusic();   // game over music বন্ধ
+    sfxStartFanfare();     // 🎺 start fanfare
+    orig();
+    setTimeout(() => { if (running && musicOn) startMusic(); }, 1000);
+  };
+})(startGame);
+
+togglePause = (function(orig) {
+  return function() {
+    if (!running) return;
+    orig();
+    if (paused) stopMusic();
+    else if (musicOn) startMusic();
+  };
+})(togglePause);
+
+// Re-bind buttons after patching
+document.getElementById('startBtn').onclick = startGame;
+document.getElementById('restartBtn').onclick = startGame;
+document.getElementById('resumeBtn').onclick = togglePause;
+
+// Initial draw
+ctx.fillStyle = COLORS.bg;
+ctx.fillRect(0, 0, W, H);
+
+</script>
+</body>
+</html>
